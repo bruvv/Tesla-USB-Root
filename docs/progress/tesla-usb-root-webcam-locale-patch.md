@@ -1,22 +1,22 @@
-# Tesla-USB-Root：中国大陆「远程哨兵 / 实时摄像头」原理笔记
+# Tesla-USB-Root: mainland-China "remote sentinel / live camera" principle notes
 
-已把截图内容提取并加进项目 `main`：
+The screenshot content has been extracted and added to the project `main`:
 
-- PR #6（merge `107d992`）：新增 `docs/webcam-locale-patch.md`，README 新增「附：中国大陆『远程哨兵 / 实时摄像头』原理（hasWebcamLocale 补丁）」小节并链接
-- PR #7（merge `4391927`）：按第二张截图补充「还要开 `FEATURE_CamViewerServiceEnabled`」到文档与 README
+- PR #6 (merge `107d992`): added `docs/webcam-locale-patch.md`; the README gained the section "Appendix: mainland-China 'remote sentinel / live camera' principle (hasWebcamLocale patch)" with a link
+- PR #7 (merge `4391927`): per the second screenshot, added "also enable `FEATURE_CamViewerServiceEnabled`" to the docs and README
 
-## 提取到的 hasWebcamLocale 补丁内容
+## Extracted hasWebcamLocale patch content
 
-| 文件 | 车机路径 | 文件偏移 | 函数 |
+| File | Car path | File offset | Function |
 | --- | --- | --- | --- |
-| GUI 库 | `/usr/tesla/UI/lib/libQtCarGUI.so.1.0.0` | `0x3736ba0`（57895840） | `VehicleUtils::hasWebcamLocale()` |
-| VAPI 库 | `/usr/tesla/UI/lib/libQtCarVAPI.so.1.0.0` | `0x6ed0c0`（7262400） | `VehicleUtils::hasWebcamLocale()` |
-| QtCarServer | 动态查找（通常 `/usr/tesla/UI/bin/QtCarServer`） | `0xb7f2e0`（12055264） | 同一函数的 Server 副本 |
+| GUI library | `/usr/tesla/UI/lib/libQtCarGUI.so.1.0.0` | `0x3736ba0` (57895840) | `VehicleUtils::hasWebcamLocale()` |
+| VAPI library | `/usr/tesla/UI/lib/libQtCarVAPI.so.1.0.0` | `0x6ed0c0` (7262400) | `VehicleUtils::hasWebcamLocale()` |
+| QtCarServer | dynamic lookup (usually `/usr/tesla/UI/bin/QtCarServer`) | `0xb7f2e0` (12055264) | the Server copy of the same function |
 
-三个二进制各改一处函数入口，原字节相同，全部替换为 `b0 01 c3 90 90`（`mov al,1; ret; nop; nop`）→ 函数恒返回 true。
+Three binaries each change one function entry; the original bytes are identical, all replaced with `b0 01 c3 90 90` (`mov al,1; ret; nop; nop`) → the function always returns true.
 
-## 第二张截图：还要开的配置开关
+## Second screenshot: the config switch to also enable
 
-`FEATURE_CamViewerServiceEnabled`（功能开关 / 娱乐/媒体 → 摄像头实时查看服务）**也要打开为 true**。
-截图显示车机当前值为「关 (false)」、初读值尚未读取车机；在「车机 Root SSH → ② 车机配置开关」里选中后点「已打开 (true)」。
-同屏参考：`FEATURE_webcamEnabled`、`FEATURE_SentryMode`、`FEATURE_cameraEnabled`。
+`FEATURE_CamViewerServiceEnabled` (feature switch / entertainment/media → live camera view service) **must also be turned on to true**.
+The screenshot shows the car's current value as "off (false)" and the initial value not yet read from the car; in "Car Root SSH → ② car config switches" select it and click "opened (true)".
+Same-screen reference: `FEATURE_webcamEnabled`, `FEATURE_SentryMode`, `FEATURE_cameraEnabled`.

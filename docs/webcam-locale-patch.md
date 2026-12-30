@@ -1,55 +1,55 @@
-# 中国大陆「远程哨兵 / 实时摄像头」原理笔记：hasWebcamLocale 补丁
+# Mainland-China "remote sentinel / live camera" principle notes: hasWebcamLocale patch
 
-> 来源：用户 2026-12-26 提供的实车分析截图，已按原文提取整理。本文只做资料归档，未在本项目内实车验证。
-> 截图展示的是「1. 核心」部分；原文提到改动分两部分，第二部分截图未给出。
-> 版本提示：本文这组 `hasWebcamLocale` 偏移的车机版本未注明。r211 / 2026.2.11 的独立 15 点分析见 [remote-camera-p12-r211.md](remote-camera-p12-r211.md)；两组偏移不可混用。iOS App 门控另见 [ios-hermes-camera-patch.md](ios-hermes-camera-patch.md)。
+> Source: real-car analysis screenshots provided by the user on 2026-12-26, extracted and organized as in the original. This file is documentation only; not verified on a real car in this project.
+> The screenshots show the "1. Core" part; the original mentions two parts, the second not shown in the screenshots.
+> Version note: the car version for this group of `hasWebcamLocale` offsets is not stated. The separate r211 / 2026.2.11 15-point analysis is in [remote-camera-p12-r211.md](remote-camera-p12-r211.md); the two offset groups must not be mixed. iOS app gating is in [ios-hermes-camera-patch.md](ios-hermes-camera-patch.md).
 
-## 一句话
+## In one line
 
-三个二进制各 patch 一处 `VehicleUtils::hasWebcamLocale()` 的函数入口，原字节相同，全部替换为
-`b0 01 c3 90 90`（`mov al,1; ret; nop; nop`），让这个 locale 门恒返回 `true`。
+Three binaries each patch one `VehicleUtils::hasWebcamLocale()` function entry; the original bytes are identical, all replaced with
+`b0 01 c3 90 90` (`mov al,1; ret; nop; nop`), making this locale gate always return `true`.
 
-## 补丁表
+## Patch table
 
-| 文件 | 车机路径 | 文件偏移 | 函数 |
+| File | Car path | File offset | Function |
 | --- | --- | --- | --- |
-| GUI 库 | `/usr/tesla/UI/lib/libQtCarGUI.so.1.0.0` | `0x3736ba0`（57895840） | `VehicleUtils::hasWebcamLocale()` |
-| VAPI 库 | `/usr/tesla/UI/lib/libQtCarVAPI.so.1.0.0` | `0x6ed0c0`（7262400） | `VehicleUtils::hasWebcamLocale()` |
-| QtCarServer | 动态查找（通常 `/usr/tesla/UI/bin/QtCarServer`） | `0xb7f2e0`（12055264） | 同一函数的 Server 副本 |
+| GUI library | `/usr/tesla/UI/lib/libQtCarGUI.so.1.0.0` | `0x3736ba0` (57895840) | `VehicleUtils::hasWebcamLocale()` |
+| VAPI library | `/usr/tesla/UI/lib/libQtCarVAPI.so.1.0.0` | `0x6ed0c0` (7262400) | `VehicleUtils::hasWebcamLocale()` |
+| QtCarServer | dynamic lookup (usually `/usr/tesla/UI/bin/QtCarServer`) | `0xb7f2e0` (12055264) | the Server copy of the same function |
 
-## 替换字节
+## Replacement bytes
 
-原文：三个文件各改一处函数入口，原字节相同，全部替换为
+Original: each of the three files changes one function entry; the original bytes are identical, all replaced with
 
 ```text
 b0 01 c3 90 90  →  mov al, 1 ; ret ; nop ; nop
 ```
 
-即函数恒返回 true（截图未给出原字节的具体值，实操前先用反汇编确认）。
+i.e. the function always returns true (the screenshots don't give the original byte values; disassemble to confirm before doing it).
 
-## 怎么理解
+## How to understand it
 
-- `VehicleUtils::hasWebcamLocale()` 是车机上按 locale（地区）判断「是否允许摄像头」的函数；中国大陆地区它返回
-  false，所以「远程哨兵 / 实时摄像头远程查看」入口不开放。
-- 把三个二进制的函数入口都改成恒返回 true，等于把 locale 这道门去掉。
-- `QtCarServer` 的路径需要动态查找（通常 `/usr/tesla/UI/bin/QtCarServer`），它里面是「同一函数的 Server 副本」，
-  也要一起改。
+- `VehicleUtils::hasWebcamLocale()` is the car's function that decides "whether the camera is allowed" by locale (region); in mainland China it returns
+  false, so the "remote sentinel / live camera remote view" entry is not open.
+- Changing all three binaries' function entries to always return true removes the locale gate.
+- `QtCarServer`'s path needs dynamic lookup (usually `/usr/tesla/UI/bin/QtCarServer`); it contains "the Server copy of the same function",
+  which must be changed too.
 
-## 配套要开的配置开关：`FEATURE_CamViewerServiceEnabled`
+## The config switch to enable alongside: `FEATURE_CamViewerServiceEnabled`
 
-**这个开关也要开**：`FEATURE_CamViewerServiceEnabled`（功能开关 / 娱乐/媒体 → 摄像头实时查看服务）要设为 `true`。
-截图里车机当前值是「关 (false)」，初读值尚未读取车机；在「车机 Root SSH → ② 车机配置开关」里选中它，
-点「已打开 (true)」，经 `sdv` 写入后回读校验。
+**This switch must also be turned on**: `FEATURE_CamViewerServiceEnabled` (feature switch / entertainment/media → live camera view service) must be set to `true`.
+The screenshot's current car value is "off (false)"; the initial value has not been read from the car yet; in "Car Root SSH → ② car config switches" select it,
+click "opened (true)", write via `sdv` and read back to verify.
 
-同屏还能看到的其它摄像头/哨兵相关候选（`rootssh/catalog.tsv`，仅参考，是否相关以实车为准）：
+Other camera/sentry-related candidates visible on the same screen (`rootssh/catalog.tsv`, reference only; relevance determined by the real car):
 
-- `FEATURE_webcamEnabled` — 车内摄像头（默认 true）
-- `FEATURE_SentryMode` — 哨兵模式（默认 true）
-- `FEATURE_cameraEnabled` — 摄像头（默认 true）
+- `FEATURE_webcamEnabled` — in-car camera (default true)
+- `FEATURE_SentryMode` — sentry mode (default true)
+- `FEATURE_cameraEnabled` — camera (default true)
 
-说明：`hasWebcamLocale` 的二进制补丁与这个配置开关是两层，两层都要（按截图提示「这个东西也要开」）。
+Note: the `hasWebcamLocale` binary patch and this config switch are two layers; both are needed (per the screenshot's note "this also has to be on").
 
-## 操作提醒（未验证，风险自担）
+## Operation reminders (unverified, at your own risk)
 
-- 文件偏移只对同一版本车机库有效（截图未给出版本/哈希）；改前先 `sha256sum`、反汇编确认目标函数和原字节，先备份（`.bak`）。
-- 仅限自有车辆 / 授权安全研究；改坏系统库可能影响车机 UI，先确认恢复手段。改完若未生效，回滚 `.bak`。
+- File offsets are only valid for the same car library version (the screenshots give no version/hash); before changing, `sha256sum`, disassemble to confirm the target function and original bytes, and back up (`.bak`) first.
+- Own vehicle / authorized security research only; breaking a system library may affect the car UI, so confirm the recovery path first. If it doesn't take effect after changing, roll back the `.bak`.
